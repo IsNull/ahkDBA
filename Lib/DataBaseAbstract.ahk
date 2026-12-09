@@ -168,15 +168,17 @@ class DataBase
 	}
 	
 	IsValid(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Query(sql){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	QueryValue(sQry){
 		rs := this.OpenRecordSet(sQry)
+		if(!IsObject(rs))
+			return ""
 		value := rs[1]
 		rs.Close()
 		return value
@@ -184,13 +186,15 @@ class DataBase
 	
 	QueryRow(sQry){
 		rs := this.OpenRecordSet(sQry)
+		if(!IsObject(rs))
+			return ""
 		myrow := rs.getCurrentRow()
 		rs.Close()
 		return myrow
 	}
 	
 	OpenRecordSet(sql, editable = false){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	ToSqlLiteral(value) {
@@ -206,45 +210,45 @@ class DataBase
 	}
 	
 	EscapeString(string){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	QuoteIdentifier(identifier){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	BeginTransaction(){
-		throw gDBA_Exceptions.MustOverride( this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride( this.__Class "." A_ThisFunc)
 	}
 	
 	EndTransaction(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Rollback(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Insert(record, tableName){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	InsertMany(records, tableName){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Update(fields, constraints, tableName, safe = True){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Close(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 }
 
 class RecordSet
 {
-	_currentRow := gDBA_null 	; Row
+	_currentRow := null 	; Row
 	
 	__delete() {
 		this.Close()
@@ -255,35 +259,35 @@ class RecordSet
 	}
 	
 	AddNew(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	MoveNext(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Delete(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Update(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	Close(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	getEOF(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	IsValid(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	getColumnNames(){
-		throw gDBA_Exceptions.MustOverride(this.__Class "." A_ThisFunc)
+		throw Exceptions.MustOverride(this.__Class "." A_ThisFunc)
 	}
 	
 	getCurrentRow(){

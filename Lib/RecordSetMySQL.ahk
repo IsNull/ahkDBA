@@ -18,15 +18,7 @@ class RecordSetMySQL extends DBA.RecordSet
 		this._query := requestResult
 		
 		if(this._query != 0){
-			mysqlFields := MySQL_fetch_fields(this._query)
-			colNames := new Collection()
-			i := 0
-			for each, mysqlField in mysqlFields {
-				colNames.Add(mysqlField.Name())
-				i++
-			}
-			this._colCount := i
-			this._colNames := colNames
+			this._colNames := this.getColumnNames()
 			this.MoveNext()
 		}
 	}
@@ -43,12 +35,22 @@ class RecordSetMySQL extends DBA.RecordSet
 		Returns an Array with all Column Names
 	*/
 	getColumnNames(){	
-		return this._colNames
+		mysqlFields := MySQL_fetch_fields(this._query)
+		colNames := new Collection()
+		i := 0
+		for each, mysqlField in mysqlFields
+		{
+			colNames.Add(mysqlField.Name())
+			i++
+		}
+		this._colCount := i
+		return colNames
 	}
 		
 	getEOF(){
 		return this._eof
 	}
+	
 	
 	MoveNext() {
 		static EOR := -1
@@ -65,6 +67,8 @@ class RecordSetMySQL extends DBA.RecordSet
 		rowptr := MySQL_fetch_row(this._query)
 		if (!rowptr){
 			; // we reached eof
+			if(MySQL_GetLastErrorNo(this._db))   ; real error (e.g. connection lost while reading), not just the end
+				SQL_LogError(BuildMySQLErrorStr(this._db, "Fetching rows failed"))
 			this.ErrorMsg := "RecordSet is empty! (eof)"
 			this.ErrorCode := 1
 			this._eof := true

@@ -1,6 +1,6 @@
 class DataBaseFactory
 {
-	static AvailableTypes := ["SQLite", "MySQL", "ADO"]
+	static AvaiableTypes := ["SQLite", "MySQL", "ADO"]
 	
 	/*
 		This static Method returns an Instance of an DataBase derived Object

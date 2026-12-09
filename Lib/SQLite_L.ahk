@@ -86,7 +86,7 @@
 #Include <Base>
 #Include <MemoryBuffer>
 
-class gDBA_SQLiteDataType
+class SQLiteDataType
 {
    static SQLITE_INTEGER := 1
    static SQLITE_FLOAT  :=  2
@@ -328,7 +328,7 @@ SQLite_Bind(query, idx, val, type = "auto") {
          type := "text"
    }
    
-   gDBA_ArchLogger.Log(A_ThisFunc ": Binding value as: " type)
+   ArchLogger.Log(A_ThisFunc ": Binding value as: " type)
    
 
    if (type = "int" || type = "Integer")

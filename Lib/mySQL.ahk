@@ -43,6 +43,7 @@ MySQL_StartUp(){
    {
       msg := "MySQL Libaray not found!`n" libDllpath " (file missing)"
       OutputDebug, %msg%
+      SQL_LogError(msg)
       throw Exception(msg,-1)
    }
    
@@ -53,6 +54,7 @@ MySQL_StartUp(){
    {
       msg := "LoadLibrary failed, can't load module:`n" libDllpath
       OutputDebug, %msg%
+      SQL_LogError(msg)
       throw Exception(msg, -1)
    }else 
       return hModule
@@ -96,7 +98,10 @@ MySQL_Connect(host, user, password, database, port = 3306){
    db := DllCall("libmySQL.dll\mysql_init", "ptr", 0)
    
    if (db = 0)
-      throw Exception("MySQL Error 445, Not enough memory to connect to MySQL", -1)   
+   {
+      SQL_LogError("MySQL Error 445, Not enough memory to connect to MySQL")
+      return 0
+   }
 
    connection := DllCall("libmySQL.dll\mysql_real_connect"
          , "ptr", db
@@ -109,7 +114,10 @@ MySQL_Connect(host, user, password, database, port = 3306){
          , "UInt", 0)   ; client_flag
 
    If (connection == 0)
-      throw Exception(BuildMySQLErrorStr(db, "Cannot connect to database"), -1)
+   {
+      SQL_LogError(BuildMySQLErrorStr(db, "Cannot connect to database (host=" host " user=" user " db=" database ")"))
+      return 0
+   }
    
    ;debugging only:
    ;MsgBox % "Ping database: " . MySQL_Ping(db) . "`nServer version: " . MySQL_GetVersion(db)
@@ -205,7 +213,7 @@ Mysql_fetch_field(requestResult) {
 Fetches all fields of the resultSet
 */
 MySQL_fetch_fields(requestResult){
-   global gDBA_MySQL_Field
+   global MySQL_Field
    
    fields := []
    fieldCount := MySQL_num_fields(requestResult)
@@ -213,7 +221,7 @@ MySQL_fetch_fields(requestResult){
    Loop, % fieldCount
    {
       fptr := Mysql_fetch_field(requestResult)
-      fields[A_index] := new gDBA_MySQL_Field(fptr)
+      fields[A_index] := new MySQL_Field(fptr)
    }
    return fields
 }
@@ -223,9 +231,13 @@ MySQL_fetch_fields(requestResult){
 ; mysql error handling
 */
 BuildMySQLErrorStr(db, message, query="") {
-   errorCode := DllCall("libmySQL.dll\mysql_errno", "UInt", db)
-   errorStr := DllCall("libmySQL.dll\mysql_error", "UInt", db, "AStr")
-   Return, "MySQL Error: " message "Error " errorCode ": " errorStr "`n`n" query
+   errorCode := DllCall("libmySQL.dll\mysql_errno", "ptr", db)
+   errorStr := DllCall("libmySQL.dll\mysql_error", "ptr", db, "AStr")
+   sqlState := DllCall("libmySQL.dll\mysql_sqlstate", "ptr", db, "AStr")
+   out := "MySQL Error Code: " errorCode " (SQLSTATE " sqlState "). " errorStr " [" message "]"
+   if (query != "")
+      out .= " Query: " query
+   Return out
 }
 
 
@@ -253,11 +265,17 @@ GetPtrAtAddress(_addr, _offset)
 ;============================================================ 
 __MySQL_Query_Dump(_db, _query)
 {
+   local resultString, result, requestResult, fieldCount
+   local row, lengths, length, fieldPointer, field
+
 
    result := DllCall("libmySQL.dll\mysql_query", "UInt", _db , "AStr", _query)
    
    If (result != 0)
-      throw new Exception(BuildMySQLErrorStr(_db, "dbQuery Fail", RegExReplace(_query , "\t", "   ")), -1)
+   {
+      SQL_LogError(BuildMySQLErrorStr(_db, "dbQuery Fail", _query))
+      return
+   }
    
    
    requestResult := MySql_Store_Result(_db)
@@ -386,7 +404,7 @@ Public Type API_MYSQL_FIELD
   decimals As Long
 End Type
 */
-class gDBA_MySQL_Field
+class MySQL_Field
 {
    ptr := 0
    
