@@ -28,12 +28,12 @@ class DataBaseSQLLite extends DBA.DataBase
 		{
 			throw Exception("Can not create a DataBaseSQLLite instance, because the connection handle is not valid!")
 		}
-		gDBA_ArchLogger.Log("New DataBaseSQLLite: Handle @" handleDB)
+		ArchLogger.Log("New DataBaseSQLLite: Handle @" handleDB)
 	}
 	
 	
 	Close(){
-		;gDBA_ArchLogger.Log("DataBaseSQLLite: Close DB Handle @" handleDB)
+		;ArchLogger.Log("DataBaseSQLLite: Close DB Handle @" handleDB)
 		return SQLite_CloseDB(this._handleDB)
 	}
 	
@@ -80,7 +80,12 @@ class DataBaseSQLLite extends DBA.DataBase
 		
 		if( this.IsValid() )
 		{
-			rs := new DBA.RecordSetSqlLite(this, SQlite_Query(this._handleDB, sql))
+			qry := SQlite_Query(this._handleDB, sql)
+			if(!qry){
+				SQL_LogError("SQLite OpenRecordSet failed. Code: " ErrorLevel " | " SQLite_LastError() " | Query: " sql)
+				return false
+			}
+			rs := new DBA.RecordSetSqlLite(this, qry)
 			;myliters := new DBA.RecordSetSqlLite
 			;myrs := new DBA.RecordSet
 			
@@ -98,24 +103,28 @@ class DataBaseSQLLite extends DBA.DataBase
 	*/
 	Query(sql){
 		
-		ret := gDBA_null
+		ret := null
 		
 			if (RegExMatch(sql, "i)^\s*SELECT\s")){ ; check if this is a selection query
-				
 				try
 				{
 					ret := this._GetTableObj(sql)
-				} catch e
-					throw Exception("Select Query failed.`n`n" sql "`n`nChild Exception:`n" e.What "`n" e.Message "`n" e.File "@" e.Line, -1)
+				} catch e {
+					SQL_LogError("SQLite select failed: " e.Message " | Query: " sql)
+					return false
+				}
 			} else {
-				 
 				try
 				{
 					ret := SQLite_Exec(this._handleDB, sql)
-				} catch e
-					throw Exception("Non Selection Query failed.`n`n" sql "`n`nChild Exception:`n" e.What " `n" e.Message, -1)
+				} catch e {
+					SQL_LogError("SQLite query failed: " e.Message " | Query: " sql)
+					return false
+				}
 			}
-			
+			if (!ret)
+				SQL_LogError("SQLite query failed. Code: " ErrorLevel " | " SQLite_LastError() " | " this.ErrMsg() " | Query: " sql)
+
 		return ret
 	}
 	
@@ -175,7 +184,7 @@ class DataBaseSQLLite extends DBA.DataBase
 		
 		query := SQLite_Query(this._handleDB, sql) ;prepare the query
 		if ErrorLevel
-			msgbox % ErrorLevel
+			SQL_LogError("SQLite prepare failed. Code: " ErrorLevel " | " SQLite_LastError() " | Query: " sql)
 		
 		try
 		{

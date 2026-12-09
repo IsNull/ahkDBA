@@ -11,10 +11,18 @@ class RecordSetADO extends DBA.RecordSet
 	__New(sql, adoConnection, editable = false){
 		this._adoRS := ComObjCreate("ADODB.Recordset")
 
-		if(editable)
-			this._adoRS.Open(sql, adoConnection, gDBA_ADO.CursorType.adOpenKeyset, gDBA_ADO.LockType.adLockOptimistic, gDBA_ADO.CommandType.adCmdTable)
-		else
-			this._adoRS.Open(sql, adoConnection)
+		try
+		{
+			if(editable)
+				this._adoRS.Open(sql, adoConnection, ADO.CursorType.adOpenKeyset, ADO.LockType.adLockOptimistic, ADO.CommandType.adCmdTable)
+			else
+				this._adoRS.Open(sql, adoConnection)
+		}
+		catch e
+		{
+			SQL_LogError("ADO OpenRecordSet failed. " ADO_ErrorText(adoConnection, e) " | Query: " sql)
+			this._adoRS := 0
+		}
 	}
 
 	/*
@@ -58,7 +66,7 @@ class RecordSetADO extends DBA.RecordSet
 	Delete(){
 		if(this.IsValid() && !this.getEOF())
 		{
-			this._adoRS.Delete(gDBA_ADO.AffectEnum.adAffectCurrent)
+			this._adoRS.Delete(ADO.AffectEnum.adAffectCurrent)
 		}
 	}
 	
@@ -86,8 +94,12 @@ class RecordSetADO extends DBA.RecordSet
 	Close() {
 		if(this.IsValid())
 		{
-			this._adoRS.Close()
-			this._adoRS := gDBA_null
+			try
+			{
+				if(this._adoRS.State != 0)
+					this._adoRS.Close()
+			}
+			this._adoRS := null
 		}
 	}
 	

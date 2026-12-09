@@ -1,24 +1,24 @@
 #Include <Base>
 
-class gDBA_ArchLogger
+class ArchLogger
 {
 	static Logger := new _ArchLoggerFile()
 	
 	SetLogger(newLogger){
-		gDBA_ArchLogger.Logger := newLogger
+		ArchLogger.Logger := newLogger
 	}
 	
 	Log(msg){
 		date := A_DD "." A_MM "." A_YYYY
 		time := A_Hour ":" A_Min
 		
-		gDBA_ArchLogger.Logger.Log("# " date " ( " time " ) " msg)
+		ArchLogger.Logger.Log("# " date " ( " time " ) " msg)
 	}
 }
 
 class _ArchLoggerCallBack
 {
-	callBack := gDBA_null
+	callBack := null
 	
 	Log(msg){
 		this.callBack.( msg )

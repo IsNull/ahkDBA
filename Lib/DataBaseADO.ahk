@@ -5,7 +5,7 @@
 */
 class DataBaseADO extends DBA.DataBase
 {
-	_connection := gDBA_null
+	_connection := null
 	_connectionData := ""
 	
 	__New(connectionString){
@@ -24,14 +24,20 @@ class DataBaseADO extends DBA.DataBase
 		this._connection := ComObjCreate("ADODB.connection")
 		
 		;connection.Open connectionstring,userID,password,options
-		this._connection.Open(this._connectionData)
+		try
+			this._connection.Open(this._connectionData)
+		catch e
+		{
+			SQL_LogError("ADO connect failed. " ADO_ErrorText(this._connection, e))
+			this._connection := null
+		}
 	}
 	
 	Close(){
 		if(this.IsConnected())
 		{
 			this._connection.Close()
-			this._connection := gDBA_null
+			this._connection := null
 		}
 	}
 	
@@ -85,7 +91,14 @@ class DataBaseADO extends DBA.DataBase
 		Querys the DB and returns a RecordSet
 	*/
 	OpenRecordSet(sql, editable = false){
-		return new DBA.RecordSetADO(sql, this._connection, editable)
+		if(!this.IsValid()){
+			SQL_LogError("ADO: no valid connection. Query: " sql)
+			return false
+		}
+		rs := new DBA.RecordSetADO(sql, this._connection, editable)
+		if(!rs.IsValid())
+			return false
+		return rs
 	}
 	
 	/*
@@ -97,8 +110,14 @@ class DataBaseADO extends DBA.DataBase
 		{
 			;Execute( commandtext,ra,options)
 			affectedRows := 0
-			rs := this._connection.Execute(sql, affectedRows)
-			if(IsObject(rs) && rs.State != gDBA_ADO.ObjectStateEnum.adStateClosed)
+			try
+				rs := this._connection.Execute(sql, affectedRows)
+			catch e
+			{
+				SQL_LogError("ADO query failed. " ADO_ErrorText(this._connection, e) " | Query: " sql)
+				return false
+			}
+			if(IsObject(rs) && rs.State != ADO.ObjectStateEnum.adStateClosed)
 			{
 				ret := this.FetchADORecordSet(rs)
 				rs.Close()
@@ -130,7 +149,7 @@ class DataBaseADO extends DBA.DataBase
 	}
 	
 	FetchADORecordSet(adoRS){
-		tbl := gDBA_null
+		tbl := null
 		if(IsObject(adoRS) && !adoRS.EOF)
 		{
 			columnNames := new Collection()
@@ -167,7 +186,7 @@ class DataBaseADO extends DBA.DataBase
 	
 		rs := ComObjCreate("ADODB.Recordset")
 		/* batch 
-		rs.Open(tableName, this._connection, gDBA_ADO.CursorType.adOpenKeyset, gDBA_ADO.LockType.adLockBatchOptimistic, gDBA_ADO.CommandType.adCmdTable)
+		rs.Open(tableName, this._connection, ADO.CursorType.adOpenKeyset, ADO.LockType.adLockBatchOptimistic, ADO.CommandType.adCmdTable)
 
 		for each, record in records
 		{
@@ -181,19 +200,24 @@ class DataBaseADO extends DBA.DataBase
 		rs.UpdateBatch()
 		*/
 		
-		rs.Open(tableName, this._connection, gDBA_ADO.CursorType.adOpenKeyset, gDBA_ADO.LockType.adLockOptimistic, gDBA_ADO.CommandType.adCmdTable)
-
-		for each, record in records
+		try
 		{
-			rs.AddNew()
-			
-			for column, value in record
+			rs.Open(tableName, this._connection, ADO.CursorType.adOpenKeyset, ADO.LockType.adLockOptimistic, ADO.CommandType.adCmdTable)
+			for each, record in records
 			{
-				rs.Fields[column].Value := value
+				rs.AddNew()
+				for column, value in record
+					rs.Fields[column].Value := value
+				rs.Update()
 			}
-			rs.Update()
 		}
-
+		catch e
+		{
+			SQL_LogError("ADO InsertMany into " tableName " failed. " ADO_ErrorText(this._connection, e))
+			try
+				rs.Close()
+			return false
+		}
 		rs.Close()
 	}
 	

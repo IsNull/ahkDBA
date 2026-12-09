@@ -75,7 +75,8 @@ class RecordSetSqlLite extends DBA.RecordSet
 				this._eof := true
 				return EOR
 			}
-			this.ErrorMessage := this._db.ErrMsg()
+			this.ErrorMsg := this._db.ErrMsg()
+			SQL_LogError("SQLite step failed. Code: " rc " | " this.ErrorMsg)
 			this.ErrorCode := rc
 			this._eof := true
 			return false
@@ -95,18 +96,18 @@ class RecordSetSqlLite extends DBA.RecordSet
 		Loop, %rc% {
 			ctype := DllCall("SQlite3\sqlite3_column_type", UInt, this._query, Int, A_Index - 1, "Cdecl Int")
 			
-			if (ctype == gDBA_SQLiteDataType.SQLITE_NULL) {
+			if (ctype == SQLiteDataType.SQLITE_NULL) {
 				
 				fields[A_Index] := DBA.DataBase.NULL ;""
 				
-			}else if(ctype == gDBA_SQLiteDataType.SQLITE_BLOB){
+			}else if(ctype == SQLiteDataType.SQLITE_BLOB){
 
 				blobSize := DllCall("SQlite3\sqlite3_column_bytes", UInt, this._query, Int, A_Index -1, "Cdecl UInt")
 				blobPtr := DllCall("SQlite3\sqlite3_column_blob", UInt, this._query, Int, A_Index - 1, "Cdecl Ptr")
 
 				if ( blobPtr )
 				{
-					fields[A_Index] := MemoryBuffer.Create( blobPtr, blobSize )
+					fields[A_Index] :=  MemoryBuffer.Create( blobPtr, blobSize )
 				}else{
 					fields[A_Index] := DBA.DataBase.NULL
 				}

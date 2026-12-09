@@ -30,6 +30,26 @@ class DataBaseMySQL extends DBA.DataBase
 		this._handleDB := dbHandle
 	}
 	
+	/*
+		A statement can succeed and still produce warnings (e.g. 1366 Incorrect integer value).
+		Workbench shows them, so we write them to the log as well.
+	*/
+	_LogWarnings(sql){
+		if (sql = "SHOW WARNINGS")
+			return
+		count := DllCall("libmySQL.dll\mysql_warning_count", "ptr", this._handleDB, "UInt")
+		if (!count)
+			return
+		w := this._GetTableObj("SHOW WARNINGS")
+		if (!IsObject(w))
+			return
+		Loop, % w.Rows.Count()
+		{
+			row := w.Rows[A_Index]
+			SQL_LogError("MySQL " row[1] " Code: " row[2] ". " row[3] " | Query: " sql)
+		}
+	}
+	
 	Close(){
 		/*
 		ToDo!
@@ -56,11 +76,11 @@ class DataBaseMySQL extends DBA.DataBase
 	
 	
    ErrMsg() {
-		return DllCall("libmySQL.dll\mysql_error", "UInt", this._handleDB, "AStr")
+		return DllCall("libmySQL.dll\mysql_error", "ptr", this._handleDB, "AStr")
    }
 
    ErrCode() {
-		return DllCall("libmySQL.dll\mysql_errno", "UInt", this._handleDB) ; "Cdecl UInt"
+		return DllCall("libmySQL.dll\mysql_errno", "ptr", this._handleDB) ; "Cdecl UInt"
    }
 
    Changes() {
@@ -74,29 +94,43 @@ class DataBaseMySQL extends DBA.DataBase
 		Querys the DB and returns a RecordSet
 	*/
 	OpenRecordSet(sql, editable = false){
-		
+
+		if(!this.IsValid()){
+			SQL_LogError("MySQL: no valid connection. Query: " sql)
+			return false
+		}
+
 		result := MySQL_Query(this._handleDB, sql)
-		
+
 		if (result != 0) {
 			errCode := this.ErrCode()
 			if(errCode == 2003 || errCode == 2006 || errCode == 0){ ;// we've lost the connection
-				;// try reconnect
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Connection lost, reconnecting", sql))
 				this.Connect()
+				if(!this.IsValid())
+					return false
 				result := MySQL_Query(this._handleDB, sql)
-				if (result != 0)
-					throw new Exception(BuildMySQLErrorStr(this._handleDB, "Query failed because of lost connection. Reconnect failed too." errCode, sql), -1)
+				if (result != 0){
+					SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Query failed after reconnect", sql))
+					return false
+				}
 			} else {
-				throw new Exception(BuildMySQLErrorStr(this._handleDB, "Query Failed Error " errCode, sql), -1)
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Query failed", sql))
+				return false
 			}
 		}
-		
+
 		requestResult := MySQL_Use_Result(this._handleDB)
-		if(!requestResult)
+		if(!requestResult){
+			if(this.ErrCode())
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Could not read result set", sql))
 			return false
-		
+		}
+
 		return new DBA.RecordSetMySQL(this._handleDB, requestResult)
 	}
-	
+
+
 	/*
 		Querys the DB and returns a ResultTable or true/false
 	*/
@@ -174,44 +208,60 @@ class DataBaseMySQL extends DBA.DataBase
 		
 		WHERE := ""
 		for col, val in constraints
-			WHERE .= ", " this.QuoteIdentifier(col) " = " this.ToSqlLiteral(val)
-		WHERE := SubStr(WHERE, 3)
+			WHERE .= " AND " this.QuoteIdentifier(col) " = " this.ToSqlLiteral(val)
+		WHERE := SubStr(WHERE, 6)
 		
 		SET := ""
 		for col, val in fields
-			SET .= "AND " this.QuoteIdentifier(col) " = " this.EscapeString(val)
-		SET := SubStr(SET, 5)
+			SET .= ", " this.QuoteIdentifier(col) " = " this.ToSqlLiteral(val)
+		SET := SubStr(SET, 3)
 		
 		query := "UPDATE " this.QuoteIdentifier(tableName) " SET " SET " WHERE " WHERE
-		return db.Query(query)
+		return this.Query(query)
 	}
 	
 	_GetTableObj(sql, maxResult = -1) {
 	
+		if(!this.IsValid()){
+			SQL_LogError("MySQL: no valid connection. Query: " sql)
+			return false
+		}
+
 		result := MySQL_Query(this._handleDB, sql)
-		
-		/*
-		* Instant reconnect attempt
-		*/
+
 		if (result != 0) {
 			errCode := this.ErrCode()
 			if(errCode == 2003 || errCode == 2006 || errCode == 0){ ;// we've lost the connection
-				;// try reconnect
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Connection lost, reconnecting", sql))
 				this.Connect()
+				if(!this.IsValid())
+					return false
 				result := MySQL_Query(this._handleDB, sql)
-				if (result != 0)
-					throw new Exception(BuildMySQLErrorStr(this._handleDB, "Query failed because of lost connection. Reconnect failed too." errCode, sql), -1)
+				if (result != 0){
+					SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Query failed after reconnect", sql))
+					return false
+				}
 			} else {
-				throw new Exception(BuildMySQLErrorStr(this._handleDB, "Query Failed Error " errCode, sql), -1)
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Query failed", sql))
+				return false
 			}
 		}
-		
 
 		requestResult := MySql_Store_Result(this._handleDB)
 
-		if (!requestResult) ; the query was a non {SELECT, SHOW, DESCRIBE, EXPLAIN or CHECK TABLE} statement which doesn't yield any resultset
-			return
-		
+		if (!requestResult) ; non-SELECT statement (no result set) - or a real error
+		{
+			if(this.ErrCode()){
+				SQL_LogError(BuildMySQLErrorStr(this._handleDB, "Could not read result set", sql))
+				return false
+			}
+			this._LogWarnings(sql)
+			return ; statement executed OK, there is just no result set (as in your original code)
+		}
+
+
+		this._LogWarnings(sql) ; log warnings of the statement (result is already buffered)
+
 		mysqlFields := MySQL_fetch_fields(requestResult)
 		colNames := new Collection()
 		columnCount := 0
